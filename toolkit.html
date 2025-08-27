@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Accessibility → Motivation Tool (Layers + Report)</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --card:#f6f8fa; --border:#e5e7eb; --text:#111827;
+    --muted:#667085; --ok:#10b981; --warn:#f59e0b; --bad:#ef4444;
+    --grid:#dbe3ea; --label:#374151; --tick:#6b7280;
+  }
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:24px;color:var(--text)}
+  h1{margin:0 0 8px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+  .grid{display:grid;grid-template-columns:repeat(3, minmax(220px,1fr));gap:12px;margin-bottom:12px}
+  .card{border:1px solid var(--border);border-radius:12px;padding:12px;background:#fff}
+  label{display:block;font-size:14px;margin-bottom:6px;color:#444}
+  input[type="number"]{width:100%;padding:8px;border:1px solid #ddd;border-radius:8px}
+  button{padding:10px 14px;border:none;border-radius:10px;background:#1abc9c;color:#fff;font-weight:600;cursor:pointer}
+  button.secondary{background:#64748b}
+  button.warn{background:#ef4444}
+  button.ghost{background:#0ea5e9}
+  button:hover{opacity:.92}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+
+  .chart-wrap{width:620px;max-width:95vw;margin-top:18px}
+  canvas{width:100% !important;height:auto !important}
+
+  #out{display:grid;grid-template-columns:repeat(5, minmax(120px,1fr));gap:8px;margin-top:14px}
+  .pill{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px;text-align:center}
+  .pill b{display:block}
+  .pill .num{font-size:22px;font-weight:800;margin-top:2px}
+
+  .layers{margin-top:10px;border:1px solid var(--border);border-radius:12px;padding:12px}
+  .layers h4{margin:0 0 8px;font-size:14px}
+  .layer-row{display:flex;align-items:center;gap:8px;margin:6px 0}
+  .swatch{width:14px;height:14px;border-radius:3px;border:1px solid #cbd5e1;display:inline-block}
+
+  /* Report */
+  .report{display:grid;grid-template-columns:1fr;gap:16px;margin-top:18px}
+  .cards{display:grid;grid-template-columns:repeat(5, minmax(140px,1fr));gap:10px}
+  .r-card{border-radius:14px;padding:12px;color:#0f172a}
+  .r-card h4{margin:0 0 6px}
+  .r-card .score{font-size:28px;font-weight:800;margin:4px 0}
+  .tag{display:inline-block;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:700}
+  .state-strong{background:linear-gradient(135deg,#d1fae5,#ecfdf5)}
+  .state-moderate{background:linear-gradient(135deg,#fef9c3,#fffbeb)}
+  .state-weak{background:linear-gradient(135deg,#fee2e2,#fef2f2)}
+  .tag-strong{background:#dcfce7;color:#065f46}
+  .tag-moderate{background:#fef3c7;color:#92400e}
+  .tag-weak{background:#fee2e2;color:#991b1b}
+
+  .diag{border:1px solid var(--border);border-radius:12px;padding:12px}
+  .diag h4{margin:0 0 8px}
+  table{width:100%;border-collapse:separate;border-spacing:0 8px}
+  th, td{padding:8px 10px;text-align:left;font-size:14px}
+  tr{background:#fff;border:1px solid var(--border)}
+  tr:hover{box-shadow:0 1px 0 rgba(0,0,0,0.02)}
+  .dim-name{font-weight:700}
+  .bar{height:8px;background:#f3f4f6;border-radius:6px;overflow:hidden}
+  .bar > span{display:block;height:100%;border-radius:6px}
+  .bar.ok > span{background:var(--ok)}
+  .bar.mid > span{background:var(--warn)}
+  .bar.bad > span{background:var(--bad)}
+  .rec{border:1px solid var(--border);border-radius:12px;padding:12px}
+  .rec h4{margin:0 0 8px}
+  .rec ul{margin:0;padding-left:18px}
+  .muted{color:var(--muted);font-size:13px}
+  .section-title{margin:0 0 6px}
+ 
+  .card input[type="number"] {
+  width: 100%;             
+  padding: 8px 12px;        
+  box-sizing: border-box;   
+  border: 1px solid #ccc;   
+  border-radius: 6px;      
+}
+
+</style>
+</head>
+<body>
+
+<h1>Accessibility → Motivation Scoring Tool</h1>
+<p class="sub">Input range 1–5 for most fields. “3” = typical level. Time is entered in minutes; Steps in absolute count.</p>
+
+<!-- Inputs -->
+<div class="grid">
+  <div class="card">
+    <label>Economic (econ)</label>
+    <input id="econ" type="number" min="1" max="5" step="0.1" value="3">
+  </div>
+  <div class="card">
+    <label>Physical / Distance (phys)</label>
+    <input id="phys" type="number" min="1" max="5" step="0.1" value="3">
+  </div>
+  <div class="card">
+    <label>Time / Duration (minutes)</label>
+    <input id="timeMin" type="number" min="1" max="240" step="1" value="45">
+    <div class="sub">Mapping: 15→1, 30→2, 45→3, 60→4, 75→5 (≥75 treated as 5)</div>
+  </div>
+  <div class="card">
+    <label>Information Volume (info)</label>
+    <input id="info" type="number" min="1" max="5" step="0.1" value="3">
+  </div>
+  <div class="card">
+    <label>Technical / Steps (count)</label>
+    <input id="steps" type="number" min="1" max="50" step="1" value="3">
+    <div class="sub">Mapping: 1–3→1, 4–5→2, 6–7→3, 8–9→4, ≥10→5</div>
+  </div>
+  <div class="card">
+    <label>Social Scope (social)</label>
+    <input id="social" type="number" min="1" max="5" step="0.1" value="3">
+  </div>
+</div>
+
+<!-- Controls -->
+<div class="toolbar">
+  <button id="btnPreview">Compute (Preview)</button>
+  <button id="btnAdd" class="secondary">Add as Layer</button>
+  <button id="btnClear" class="warn">Clear Layers</button>
+  <button id="btnExport" class="ghost">Export Radar as PNG</button>
+</div>
+
+<!-- Quick numbers -->
+<h3 class="section-title">Motivation Scores</h3>
+<div id="out"></div>
+
+<!-- Radar -->
+<div class="chart-wrap">
+  <canvas id="radar"></canvas>
+</div>
+
+<!-- Layers -->
+<div class="layers" id="layersPanel">
+  <h4>Layers</h4>
+  <div id="layersList" class="muted">No layers yet.</div>
+</div>
+
+<!-- Report -->
+<div class="report" id="report">
+  <div class="cards" id="reportCards"></div>
+
+  <div class="diag">
+    <h4>Dimension Diagnosis</h4>
+    <div class="muted" id="diagHint">Prioritized by impact × deficit using stimulus after shape transform.</div>
+    <div style="overflow-x:auto">
+      <table id="diagTable">
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>Input</th>
+            <th>Stimulus (1–5)</th>
+            <th>Priority</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody><!-- injected --></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="rec">
+    <h4>Recommendations</h4>
+    <ul id="recList"><!-- injected --></ul>
+  </div>
+</div>
+
+<script>
+// ========================= THEME & PALETTE =========================
+const THEME = {
+  fill:  'rgba(26,188,156,0.22)',
+  stroke:'#1abc9c',
+  point: '#1abc9c',
+  grid:  getComputedStyle(document.documentElement).getPropertyValue('--grid') || '#dbe3ea',
+  tick:  getComputedStyle(document.documentElement).getPropertyValue('--tick') || '#6b7280',
+  label: getComputedStyle(document.documentElement).getPropertyValue('--label') || '#374151'
+};
+const PALETTE = [
+  { fill:'rgba(26,188,156,0.22)', stroke:'#1abc9c'  },
+  { fill:'rgba(52,152,219,0.20)', stroke:'#3498db'  },
+  { fill:'rgba(155,89,182,0.20)', stroke:'#9b59b6'  },
+  { fill:'rgba(231,76,60,0.20)',  stroke:'#e74c3c'  },
+  { fill:'rgba(241,196,15,0.20)', stroke:'#f1c40f'  },
+  { fill:'rgba(46,204,113,0.20)', stroke:'#2ecc71'  },
+];
+
+// ========================= SHAPE ANCHORS (medians) =========================
+const CURVES = {
+  Economic:    [1.2, 2.5, 3.8, 4.2, 3.0],
+  Physical:    [5.0, 4.2, 3.0, 1.8, 1.0],
+  Time:        [5.0, 4.2, 3.1, 2.0, 1.0],
+  Information: [1.0, 3.0, 4.0, 4.4, 4.5],
+  Technical:   [5.0, 3.8, 2.6, 1.7, 1.0],
+  Social:      [2.2, 3.3, 3.6, 3.2, 2.2]
+};
+const DIM_SHAPE = {
+  Economic:'invertedU', Social:'invertedU', Information:'increasing',
+  Physical:'decreasing', Time:'decreasing', Technical:'decreasing'
+};
+
+// Linear interpolation
+function shapeTransform(dim, x) {
+  const a = CURVES[dim];
+  const xc = Math.max(1, Math.min(5, Number(x)));
+  const i0 = Math.floor(xc) - 1, i1 = Math.min(4, i0 + 1);
+  if (i0 === i1) return a[i0];
+  const t = xc - (i0 + 1);
+  return a[i0]*(1-t) + a[i1]*t;
+}
+
+// ============== WEIGHTS & CONSTANTS ======================
+const WEIGHT = {
+  Autonomy:     {Economic:0.128, Physical:0.080, Time:0.242, Information:0.258, Technical:0.177, Social:0.045},
+  SelfEfficacy: {Economic:0.225, Physical:0.242, Time:0.120, Information:0.199, Technical:0.102, Social:0.167},
+  Meaning:      {Economic:0.278, Physical:0.137, Time:0.150, Information:0.101, Technical:0.199, Social:0.197},
+  Affective:    {Economic:0.077, Physical:0.143, Time:0.190, Information:0.184, Technical:0.193, Social:0.174},
+  Impulsive:    {Economic:0.126, Physical:0.232, Time:0.130, Information:0.092, Technical:0.162, Social:0.250}
+};
+const DIMS = ["Economic","Physical","Time","Information","Technical","Social"];
+const MOTIVES = ["Autonomy","SelfEfficacy","Meaning","Affective","Impulsive"];
+const BASELINE = 3;
+
+// Intercepts: inputs=3 -> outputs=3
+function computeIntercepts() {
+  const b = {};
+  for (const m of MOTIVES) {
+    let sum = 0; for (const d of DIMS) sum += WEIGHT[m][d] * shapeTransform(d, 3);
+    b[m] = BASELINE - sum;
+  }
+  return b;
+}
+const INTERCEPT = computeIntercepts();
+
+// ========================= INPUT MAPPING =========================
+// Time: minutes → 1..5 (15min/step)
+function timeMinutesToScale(mins){ const x=Number(mins)/15; return Math.max(1, Math.min(5, x)); }
+// Steps: count → 1..5  (1–3→1; 4–5→2; 6–7→3; 8–9→4; ≥10→5)  ← 修正映射
+function stepsToScale(steps){
+  const s=Number(steps);
+  if(!isFinite(s) || s<=3) return 1;
+  if(s<=5) return 2;
+  if(s<=7) return 3;
+  if(s<=9) return 4;
+  return 5;
+}
+// 标签：显示“步数 + 对应刻度区间”
+function stepsBucketLabel(steps){
+  const s=Number(steps);
+  let sc, range;
+  if(!isFinite(s) || s<=3){sc=1; range='1–3';}
+  else if(s<=5){sc=2; range='4–5';}
+  else if(s<=7){sc=3; range='6–7';}
+  else if(s<=9){sc=4; range='8–9';}
+  else {sc=5; range='≥10';}
+  return `${s} steps (scale ${sc}: ${range})`;
+}
+function timeScaleLabel(mins){
+  const sc = Math.max(1, Math.min(5, Math.ceil(Number(mins)/15)));
+  return `${mins} min (scale ${sc})`;
+}
+
+// Read raw inputs
+function readInputsRaw(){
+  return {
+    Economic:    Number(document.getElementById('econ').value)    || 3,
+    Physical:    Number(document.getElementById('phys').value)    || 3,
+    TimeMinutes: Number(document.getElementById('timeMin').value) || 45,
+    Information: Number(document.getElementById('info').value)    || 3,
+    StepsCount:  Number(document.getElementById('steps').value)   || 3,
+    Social:      Number(document.getElementById('social').value)  || 3
+  };
+}
+function toScaled(raw){
+  return {
+    Economic:    raw.Economic,
+    Physical:    raw.Physical,
+    Time:        timeMinutesToScale(raw.TimeMinutes),
+    Information: raw.Information,
+    Technical:   stepsToScale(raw.StepsCount),
+    Social:      raw.Social
+  };
+}
+
+// ========================= SCORING =========================
+function scoreWithShapes(scaled){
+  const out = {};
+  for(const m of MOTIVES){
+    let y = INTERCEPT[m];
+    for(const d of DIMS) y += WEIGHT[m][d]*shapeTransform(d, scaled[d]);
+    out[m] = Number(Math.max(1, Math.min(5, y)).toFixed(2));
+  }
+  return out;
+}
+
+// ========================= PRIORITY (stimulus-based) =========================
+function computePriority(scaled){
+  const stimulus={}, deficit={}, impact={}, score={};
+  for(const d of DIMS){ stimulus[d]=shapeTransform(d, scaled[d]); }
+  for(const d of DIMS){ deficit[d]=Math.max(0, 3 - stimulus[d]); }
+  for(const d of DIMS){ let w=0; for(const m of MOTIVES) w+=WEIGHT[m][d]; impact[d]=w; }
+  for(const d of DIMS){ score[d]=Number((impact[d]*deficit[d]).toFixed(3)); }
+  return { stimulus, deficit, impact, score };
+}
+
+// ========================= QUICK NUMBERS =========================
+function renderNumbers(scores){
+  const wrap=document.getElementById('out'); wrap.innerHTML='';
+  for(const m of MOTIVES){
+    const div=document.createElement('div'); div.className='pill';
+    div.innerHTML=`<b>${m}</b><div class="num">${scores[m]}</div>`;
+    wrap.appendChild(div);
+  }
+}
+
+// ========================= RADAR WITH LAYERS =========================
+let radarChart=null, layerDatasets=[];
+function buildChart(datasets){
+  const ctx=document.getElementById('radar').getContext('2d');
+  if(radarChart) radarChart.destroy();
+  radarChart=new Chart(ctx,{
+    type:'radar',
+    data:{labels:MOTIVES, datasets},
+    options:{
+      responsive:true, maintainAspectRatio:true, aspectRatio:1,
+      scales:{ r:{ suggestedMin:1, suggestedMax:5, ticks:{stepSize:1, color:THEME.tick},
+        grid:{color:THEME.grid}, angleLines:{color:THEME.grid}, pointLabels:{color:THEME.label} } },
+      plugins:{ legend:{display:true},
+        tooltip:{ callbacks:{ footer:(items)=>{
+          if(!items.length) return '';
+          const ds=radarChart.data.datasets[items[0].datasetIndex];
+          const a=ds._access||{};
+          const tMin = (a._timeMin!=null)? timeScaleLabel(a._timeMin) : '-';
+          const steps = (a._steps!=null)? stepsBucketLabel(a._steps) : '-';
+          return `Inputs: Econ ${a.Economic??'-'}, Phys ${a.Physical??'-'}, Time ${tMin}, Info ${a.Information??'-'}, Tech ${steps}, Social ${a.Social??'-'}`;
+        } } }
+      }
+    }
+  });
+}
+function render(previewScores=null, previewMeta=null){
+  const datasets=[...layerDatasets];
+  if(previewScores){
+    datasets.push({ label:'Preview', data:MOTIVES.map(m=>previewScores[m]), fill:true,
+      backgroundColor:THEME.fill, borderColor:THEME.stroke, pointBackgroundColor:THEME.point,
+      _access:previewMeta });
+  }
+  buildChart(datasets); renderLayerList();
+}
+function renderLayerList(){
+  const box=document.getElementById('layersList');
+  if(!layerDatasets.length){ box.innerHTML='No layers yet.'; return; }
+  box.innerHTML='';
+  layerDatasets.forEach((ds)=>{
+    const row=document.createElement('div'); row.className='layer-row';
+    const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=!ds.hidden;
+    cb.addEventListener('change',()=>{ ds.hidden=!cb.checked; render(); });
+    const sw=document.createElement('span'); sw.className='swatch';
+    sw.style.background=ds.backgroundColor; sw.style.borderColor=ds.borderColor;
+    const label=document.createElement('span'); label.textContent=ds.label;
+    row.appendChild(cb); row.appendChild(sw); row.appendChild(label); box.appendChild(row);
+  });
+}
+
+// ========================= REPORT =========================
+function motiveStatus(s){ if(s<3) return 'weak'; if(s>4) return 'strong'; return 'moderate'; }
+function renderReportCards(scores){
+  const wrap=document.getElementById('reportCards'); wrap.innerHTML='';
+  for(const m of MOTIVES){
+    const s=scores[m], st=motiveStatus(s);
+    const cls= st==='strong'?'state-strong':(st==='weak'?'state-weak':'state-moderate');
+    const tag= st==='strong'?'tag-strong':(st==='weak'?'tag-weak':'tag-moderate');
+    const card=document.createElement('div'); card.className=`r-card ${cls}`;
+    card.innerHTML=`<h4>${m}</h4><div class="score">${s}</div><span class="tag ${tag}">${st.toUpperCase()}</span>`;
+    wrap.appendChild(card);
+  }
+}
+function barClassStim(x){ if(x>=3.5) return 'ok'; if(x>=2.5) return 'mid'; return 'bad'; }
+function renderDiagnosisTable(raw, scaled){
+  const { stimulus, score } = computePriority(scaled);
+  const rows = Object.entries(stimulus).map(([dim, stim])=>({dim, stim, pri:score[dim]}))
+                                      .sort((a,b)=>b.pri-a.pri);
+  const tbody=document.querySelector('#diagTable tbody'); tbody.innerHTML='';
+  for(const r of rows){
+    const rawDisp = r.dim==='Time'      ? timeScaleLabel(raw.TimeMinutes)
+                  : r.dim==='Technical' ? stepsBucketLabel(raw.StepsCount)
+                  : `${scaled[r.dim].toFixed(1)}`;
+    const pct=Math.round((Math.max(1,Math.min(5,r.stim))/5)*100);
+    const note = r.stim<3 ? 'Below typical (3) and high leverage' : 'At/above typical or low leverage';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td class="dim-name">${r.dim}</td>
+      <td>${rawDisp}</td>
+      <td>
+        <div class="bar ${barClassStim(r.stim)}"><span style="width:${pct}%"></span></div>
+        <div class="muted">${r.stim.toFixed(1)} / 5 (stimulus)</div>
+      </td>
+      <td><b>${r.pri.toFixed(2)}</b></td>
+      <td class="muted">${note}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+// Tips & direction
+const DIM_EMOJI = { Economic:'💰', Physical:'📍', Time:'⏳', Information:'💬', Technical:'📱', Social:'👥' };
+const DIM_TIPS = {
+  Economic:'Clarify value; small-portion bundles; transparent pricing; targeted subsidies.',
+  Physical:'Bring service closer; pickup/delivery options; micro-locations; “on the way” placement.',
+  Time:'Shorten active time; appointments; parallelize steps; background processing.',
+  Information:'Provide essential “how/when/cost”; concise summary + collapsible details; reduce ambiguity.',
+  Technical:'Reduce steps; one-tap actions; autofill; login-free flows; batch inputs.',
+  Social:'Enable small peer groups; testimonials; privacy controls; opt-in social proof.'
+};
+function peakScale(dim){
+  const arr=CURVES[dim]; let idx=0; for(let i=1;i<arr.length;i++) if(arr[i]>arr[idx]) idx=i;
+  return idx+1;
+}
+function directionHint(dim, raw, scaled){
+  const shape=DIM_SHAPE[dim];
+  if(shape==='decreasing'){
+    if(dim==='Time'){
+      const m=raw.TimeMinutes;
+      if(m>60) return 'Direction: decrease → aim ≤ 45–60 min (preferably ≤ 30).';
+      if(m>45) return 'Direction: decrease → aim ≈ 45 min (or ≤ 30).';
+      if(m>30) return 'Direction: decrease slightly → aim ≈ 30 min.';
+      return 'Direction: maintain (already short).';
+    } else if(dim==='Technical'){
+      const s=raw.StepsCount;
+      if(s>9) return 'Direction: decrease → aim ≤ 7, preferably ≤ 5 (best ≤ 3).';
+      if(s>7) return 'Direction: decrease → aim ≤ 5–7.';
+      if(s>5) return 'Direction: decrease slightly → aim ≤ 5.';
+      if(s>3) return 'Direction: decrease slightly → aim ≤ 3–5.';
+      return 'Direction: maintain (few steps).';
+    } else { // Physical
+      const sc=scaled[dim];
+      if(sc>3) return 'Direction: decrease distance → aim for scale ≤ 2.';
+      if(sc>2) return 'Direction: decrease slightly → aim for scale ≈ 2.';
+      return 'Direction: maintain (close enough).';
+    }
+  }
+  if(shape==='increasing'){
+    const sc=scaled[dim];
+    if(sc<2.5) return 'Direction: increase → reach scale 2–3 (cover essentials).';
+    if(sc<3.5) return 'Direction: increase slightly → reach scale 3–4 (refine clarity).';
+    return 'Direction: maintain (adequate).';
+  }
+  if(shape==='invertedU'){
+    const ps=peakScale(dim), sc=scaled[dim];
+    if(Math.abs(sc-ps)<=0.3) return `Direction: maintain (near peak ~${ps}).`;
+    return sc<ps ? `Direction: increase toward peak (scale ~${ps}).`
+                 : `Direction: decrease toward peak (scale ~${ps}).`;
+  }
+  return '';
+}
+
+// ★ NEW: leverage-based top dims for each weak motive ＝ weight × deficit(3 - stimulus)+
+function topLeverageDimsForMotive(scaled, motive, k=2){
+  const arr = DIMS.map(d=>{
+    const stim=shapeTransform(d, scaled[d]);
+    const deficit=Math.max(0, 3 - stim);
+    return {dim:d, lev: WEIGHT[motive][d]*deficit, stim, deficit};
+  }).sort((a,b)=>b.lev-a.lev);
+  const res = arr.filter(x=>x.lev>0).slice(0,k).map(o=>o.dim);
+  // 如果没有欠缺，就按权重补齐
+  if(res.length<k){
+    const fill = DIMS.map(d=>({dim:d,w:WEIGHT[motive][d]})).sort((a,b)=>b.w-a.w).map(o=>o.dim);
+    for(const d of fill){ if(!res.includes(d)) res.push(d); if(res.length>=k) break; }
+  }
+  return res;
+}
+
+function renderRecommendations(scores, scaled, raw){
+  const list=document.getElementById('recList'); list.innerHTML=''; let added=false;
+
+  for(const m of MOTIVES){
+    if(scores[m] < 3){
+      added=true;
+      const tops=topLeverageDimsForMotive(scaled, m, 2);
+      const parts=tops.map(d=>{
+        const dir=directionHint(d, raw, scaled);
+        return `${DIM_EMOJI[d]} <b>${d}</b> — ${dir} ${DIM_TIPS[d]}`;
+      });
+      const li=document.createElement('li');
+      li.innerHTML=`<b>${m}</b> is weak (${scores[m]}). Focus on: ${parts.join(';&nbsp; ')}`;
+      list.appendChild(li);
+    }
+  }
+
+  if(!added){
+    const { stimulus, score } = computePriority(scaled);
+    const candidates = Object.entries(score)
+      .filter(([d,_]) => stimulus[d] < 3)
+      .sort((a,b)=>b[1]-a[1]);
+    const bestDim = candidates.length ? candidates[0][0]
+                     : Object.entries(score).sort((a,b)=>b[1]-a[1])[0][0];
+    const li=document.createElement('li');
+    li.innerHTML = `Overall leverage: ${DIM_EMOJI[bestDim]} <b>${bestDim}</b>. `
+                 + `${directionHint(bestDim, raw, scaled)} ${DIM_TIPS[bestDim]}`;
+    list.appendChild(li);
+  }
+}
+
+// ========================= WIRING =========================
+function updateAll(){
+  const raw=readInputsRaw(), scaled=toScaled(raw), scores=scoreWithShapes(scaled);
+  renderNumbers(scores);
+  render(scores, {...scaled, _timeMin:raw.TimeMinutes, _steps:raw.StepsCount});
+  renderReportCards(scores);
+  renderDiagnosisTable(raw, scaled);
+  renderRecommendations(scores, scaled, raw);
+}
+document.getElementById('btnPreview').addEventListener('click', updateAll);
+
+document.getElementById('btnAdd').addEventListener('click', ()=>{
+  const raw=readInputsRaw(), scaled=toScaled(raw), scores=scoreWithShapes(scaled);
+  renderNumbers(scores);
+  const idx=layerDatasets.length % PALETTE.length, col=PALETTE[idx], label=`Layer ${layerDatasets.length+1}`;
+  layerDatasets.push({
+    label, data:MOTIVES.map(m=>scores[m]), fill:true,
+    backgroundColor:col.fill, borderColor:col.stroke, pointBackgroundColor:col.stroke,
+    _access:{...scaled, _timeMin:raw.TimeMinutes, _steps:raw.StepsCount}
+  });
+  render();
+  renderReportCards(scores); renderDiagnosisTable(raw, scaled); renderRecommendations(scores, scaled, raw);
+});
+
+document.getElementById('btnClear').addEventListener('click', ()=>{ layerDatasets=[]; render(); });
+
+document.getElementById('btnExport').addEventListener('click', ()=>{
+  if(!radarChart) return;
+  const url=radarChart.toBase64Image(); const a=document.createElement('a'); a.href=url; a.download='radar.png'; a.click();
+});
+
+// Initial draw
+render();
+</script>
+</body>
+</html>
